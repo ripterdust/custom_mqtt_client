@@ -1,7 +1,6 @@
 package broker
 
 import (
-	"fmt"
 	"sync"
   "math/rand"
   "time"
@@ -11,7 +10,7 @@ import (
 
 type Broker struct {
   queues map[string]*queue.Queue
-  lock sync.Mutex
+  lock sync.RWMutex
 }
 
 func NewBroker() *Broker {
@@ -21,7 +20,10 @@ func NewBroker() *Broker {
 }
 
 func (b *Broker) ProcessQueue(name string) {
+  b.lock.RLock()
   queue := b.queues[name]
+  b.lock.RUnlock()
+
   for {
 
     if queue.IsEmpty() {
@@ -39,29 +41,36 @@ func (b *Broker) ProcessQueue(name string) {
 }
 
 
-func (b *Broker) createQueueIfNotExists(name string){
-  if _,exists := b.queues[name]; exists {
-    return
+// getOrCreateQueue keeps the existence check and the insert under one lock,
+// otherwise two requests for the same new topic would both create it.
+func (b *Broker) getOrCreateQueue(name string) *queue.Queue {
+  b.lock.Lock()
+  defer b.lock.Unlock()
+
+  if q, exists := b.queues[name]; exists {
+    return q
   }
 
-  b.queues[name] = &queue.Queue{}
+  q := &queue.Queue{}
+  b.queues[name] = q
   go b.ProcessQueue(name)
 
+  return q
 }
 
 
 func (b *Broker) Publish(queueName string, msg string) (bool, string) {
-  b.createQueueIfNotExists(queueName)
-  queue := b.queues[queueName]
+  queue := b.getOrCreateQueue(queueName)
   message := queue.CreateMessage(msg)
-  queue.Enqueue(message)  
-  
-  b.queues[queueName] = queue
+  queue.Enqueue(message)
 
   return false, "Message published successfully"
 }
 
 func (b *Broker) Get(queueName string) (bool, *queue.Queue) {
+  b.lock.RLock()
+  defer b.lock.RUnlock()
+
   q, exists := b.queues[queueName]
 
   if !exists {
@@ -72,6 +81,9 @@ func (b *Broker) Get(queueName string) (bool, *queue.Queue) {
 }
 
 func (b *Broker) Topics() []string {
+  b.lock.RLock()
+  defer b.lock.RUnlock()
+
   keys := []string{}
 
   for key := range b.queues {
