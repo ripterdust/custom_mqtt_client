@@ -1,7 +1,6 @@
 package broker
 
 import (
-	"fmt"
 	"sync"
   "math/rand"
   "time"
