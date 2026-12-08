@@ -24,12 +24,16 @@ func (q *Queue) Enqueue(message Message){
 }
 
 
-// GetAll returns a copy: callers serialize it while publishers keep appending.
+// GetAll returns a non-nil copy: callers serialize it while publishers keep
+// appending, and a nil slice would be sent to websocket clients as null.
 func (q *Queue) GetAll() []Message {
   q.mu.Lock()
   defer q.mu.Unlock()
 
-  return append([]Message(nil), q.messages...)
+  snapshot := make([]Message, len(q.messages))
+  copy(snapshot, q.messages)
+
+  return snapshot
 }
 
 func (q *Queue) Deque() Message {

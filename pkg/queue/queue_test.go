@@ -1,6 +1,7 @@
 package queue
 
 import (
+  "encoding/json"
   "sync"
   "testing"
 )
@@ -27,5 +28,16 @@ func TestGetAllReturnsACopy(t *testing.T) {
 
   if len(snapshot) != 1 {
     t.Fatalf("snapshot changed after Deque: %v", snapshot)
+  }
+}
+
+func TestGetAllOnEmptyQueueSerializesAsEmptyArray(t *testing.T) {
+  q := &Queue{}
+  q.Enqueue(q.CreateMessage("a"))
+  q.Deque()
+
+  out, _ := json.Marshal(q.GetAll())
+  if string(out) != "[]" {
+    t.Fatalf("expected [], got %s", out)
   }
 }
