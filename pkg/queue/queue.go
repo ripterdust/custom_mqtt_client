@@ -1,6 +1,8 @@
 package queue
 
 import (
+  "sync"
+
   "github.com/google/uuid"
 )
 
@@ -10,20 +12,31 @@ type Message struct {
 }
 
 type Queue struct {
+  mu       sync.Mutex
   messages []Message
 }
 
 func (q *Queue) Enqueue(message Message){
+  q.mu.Lock()
+  defer q.mu.Unlock()
+
   q.messages = append(q.messages, message)
 }
 
 
+// GetAll returns a copy: callers serialize it while publishers keep appending.
 func (q *Queue) GetAll() []Message {
-  return q.messages
+  q.mu.Lock()
+  defer q.mu.Unlock()
+
+  return append([]Message(nil), q.messages...)
 }
 
 func (q *Queue) Deque() Message {
-  if q.IsEmpty() {
+  q.mu.Lock()
+  defer q.mu.Unlock()
+
+  if len(q.messages) == 0 {
     return Message{}
   }
   
@@ -45,9 +58,15 @@ func (q *Queue) CreateMessage(content string) Message {
 }
 
 func (q *Queue) IsEmpty() bool {
+  q.mu.Lock()
+  defer q.mu.Unlock()
+
   return len(q.messages) == 0
 }
 
 func (q *Queue) Front() Message {
+  q.mu.Lock()
+  defer q.mu.Unlock()
+
   return q.messages[0]
 }
