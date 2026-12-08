@@ -33,9 +33,17 @@ func (s *HttpServer) StartServer() {
 
 func (s *HttpServer) handleSendMessage(c *gin.Context) {
   var message sendMessageRequest
-  
-  if err := c.BindJSON(&message); err != nil {
+
+  c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBodyBytes)
+
+  if err := c.ShouldBindJSON(&message); err != nil {
     c.JSON(http.StatusBadRequest, gin.H{"message": "Bad request", "ok": false,})
+
+    return
+  }
+
+  if err := validateMessage(message); err != nil {
+    c.JSON(http.StatusBadRequest, gin.H{"message": err.Error(), "ok": false,})
 
     return
   }
